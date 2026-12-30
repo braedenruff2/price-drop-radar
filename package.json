@@ -1,0 +1,19 @@
+﻿{
+    "name":  "price-drop-radar",
+    "version":  "1.0.0",
+    "description":  "Online \u0026 local store price-drop, sale, and clearance email alerter with built-in store feasibility registry.",
+    "type":  "module",
+    "main":  "src/server.js",
+    "scripts":  {
+                    "start":  "node pc/pdr_pc.mjs serve",
+                    "cli":  "node src/cli.js",
+                    "check":  "node src/cli.js check",
+                    "stores":  "node src/cli.js stores",
+                    "test":  "node tests/run-all.cjs"
+                },
+    "dependencies":  {
+                         "cheerio":  "^1.0.0",
+                         "dotenv":  "^16.4.7",
+                         "nodemailer":  "^6.10.0"
+                     }
+}

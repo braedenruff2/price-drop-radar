@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Price Drop Radar</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <div>
+          <h1>Price Drop Radar</h1>
+          <p id="topSubtitle">5-Year Price History &bull; Anti-Scam &bull; PC Link</p>
+        </div>
+      </div>
+      <div class="top-pills">
+        <span id="pcStatusBadge" class="badge b-gray">PC: checking...</span>
+        <button id="syncNowBtn" class="btn btn-secondary btn-sm" type="button">Sync</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- SCREEN 1: WATCHLIST -->
+      <section id="screen-watchlist" class="screen active">
+        <div class="card">
+          <div class="row-between">
+            <h2>Add Item or Category</h2>
+            <button id="checkAllPcBtn" class="btn btn-primary btn-sm" type="button">Run PC Check</button>
+          </div>
+          <form id="addWatchForm" class="stack" style="margin-top:8px;">
+            <div class="grid-2">
+              <div class="field">
+                <label for="wName">Item Name (specific or brand-free)</label>
+                <input id="wName" placeholder="e.g. Immersion Blender, PC Baby Wipes, MoCA 2.5" required />
+              </div>
+              <div class="field">
+                <label for="wStore">Store / Source</label>
+                <input id="wStore" placeholder="e.g. Atlantic Superstore, Amazon.ca, RedFlagDeals" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="wKeywords">Search Keywords (pipe | for OR)</label>
+                <input id="wKeywords" placeholder="e.g. screenbeam|moca 2.5|gocoax" />
+              </div>
+              <div class="field">
+                <label for="wUrl">Product URL (optional)</label>
+                <input id="wUrl" placeholder="https://..." />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="wTarget">Target Alert Price ($ CAD)</label>
+                <input id="wTarget" type="number" step="0.01" min="0" placeholder="e.g. 185.00" />
+              </div>
+              <div class="field">
+                <label for="wCurrent">Current Price Observed ($ CAD, optional)</label>
+                <input id="wCurrent" type="number" step="0.01" min="0" placeholder="e.g. 219.99" />
+              </div>
+            </div>
+            <div class="row-wrap">
+              <button class="btn btn-primary" type="submit">Add to Watchlist</button>
+              <span id="addWatchMsg" class="small muted"></span>
+            </div>
+          </form>
+        </div>
+
+        <div id="watchlistCards" class="stack"></div>
+      </section>
+
+      <!-- SCREEN 2: 5-YEAR PRICE HISTORY GRAPHS -->
+      <section id="screen-graphs" class="screen">
+        <div class="card">
+          <div class="row-between">
+            <h2>5-Year Price History</h2>
+            <div class="row-wrap" id="rangePicker">
+              <button class="chip" data-range="3M" type="button">3M</button>
+              <button class="chip" data-range="1Y" type="button">1Y</button>
+              <button class="chip" data-range="3Y" type="button">3Y</button>
+              <button class="chip active" data-range="5Y" type="button">5Y</button>
+              <button class="chip" data-range="All" type="button">All</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin:10px 0;">
+            <label for="graphItemSelect">Select Watched Item</label>
+            <select id="graphItemSelect"></select>
+          </div>
+
+          <div id="graphBuyBanner" class="hint hint-info hidden" style="margin-bottom:10px;"></div>
+          <div id="graphCanvas"></div>
+          <div id="graphStats" class="stats-strip"></div>
+
+          <div class="row-wrap" style="margin-top:12px;">
+            <button id="openLogPriceBtn" class="btn btn-secondary btn-sm" type="button">+ Log Shelf / Flyer Price</button>
+            <button id="openImportCsvBtn" class="btn btn-secondary btn-sm" type="button">Import 5Y CSV (CamelCamelCamel / Keepa)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: DIRECT CHAT WITH CLAUDE OR GEMINI + SCAM GUARD -->
+      <section id="screen-chat" class="screen">
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h2>Chat with Claude or Gemini (via PC Link)</h2>
+              <p class="small muted" style="margin:2px 0 0;">
+                Uses your own signed-in Claude Code &amp; Antigravity Gemini on your PC — no API keys needed.
+              </p>
+            </div>
+            <select id="aiEngineSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+              <option value="auto">Auto (Claude &rarr; Gemini)</option>
+              <option value="claude">Claude only</option>
+              <option value="gemini">Gemini only</option>
+            </select>
+          </div>
+
+          <div class="row-wrap" style="margin:10px 0;">
+            <button class="chip quick-prompt" type="button" data-prompt="I want a reliable immersion blender without caring about brand. What's a realistic Canadian street price, what brands should I watch, and what fake MSRP scams should I avoid?">Immersion blender (no brand)</button>
+            <button class="chip quick-prompt" type="button" data-prompt="How long should I expect to wait for a real drop on the ScreenBeam MoCA 2.5 Starter Kit (~$220 CAD) in Canada, and what alternatives should I watch?">MoCA 2.5 wait time</button>
+            <button class="chip quick-prompt" type="button" data-prompt="Give me realistic PEI / Atlantic Canada good-sale target prices for PC baby wipes, diapers, bananas, chicken, and beef steak.">PEI grocery targets</button>
+          </div>
+
+          <div id="chatLog" class="chat-log"></div>
+
+          <form id="chatForm" class="stack">
+            <textarea id="chatInput" rows="2" placeholder="Ask Claude or Gemini about any tool, brand-free recommendation, wait time, or suspicious sale..."></textarea>
+            <div class="row-between">
+              <button id="chatSendBtn" class="btn btn-primary" type="submit">Send to PC AI</button>
+              <button id="chatClearBtn" class="btn btn-secondary btn-sm" type="button">Clear Chat</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Offline Fake-Sale / Inflated-MSRP Scam Checker</h2>
+          <p class="small muted" style="margin:0 0 10px;">
+            Catches traps like &ldquo;Immersion Blender — Was $180, Now $45 (75% OFF!)&rdquo; even with no internet or PC connection.
+          </p>
+          <form id="scamForm" class="stack">
+            <div class="field">
+              <label for="scamTitle">Product Name / Brand</label>
+              <input id="scamTitle" placeholder="e.g. Generic ProMax 1200W Immersion Blender" required />
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="scamWas">Claimed &ldquo;Was / Regular&rdquo; ($ CAD)</label>
+                <input id="scamWas" type="number" step="0.01" placeholder="180.00" required />
+              </div>
+              <div class="field">
+                <label for="scamNow">Current &ldquo;Sale&rdquo; Price ($ CAD)</label>
+                <input id="scamNow" type="number" step="0.01" placeholder="45.00" required />
+              </div>
+            </div>
+            <button class="btn btn-warn" type="submit">Check If Sale Is Real</button>
+          </form>
+          <div id="scamOut" class="hidden" style="margin-top:10px;"></div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: STORES FEASIBILITY -->
+      <section id="screen-stores" class="screen">
+        <div class="card">
+          <div class="row-between">
+            <h2>Store Feasibility Matrix</h2>
+            <div class="row-wrap">
+              <button class="chip active" data-sf="all" type="button">All</button>
+              <button class="chip" data-sf="unsupported" type="button">Cannot Determine Sale</button>
+              <button class="chip" data-sf="supported" type="button">Supported / Feed</button>
+            </div>
+          </div>
+          <p class="small muted" style="margin:6px 0 10px;">
+            Honest list of stores that can be monitored vs. stores whose in-store clearance or anti-bot walls prevent reliable automated sale checks.
+          </p>
+          <div id="storesList" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- SCREEN 5: SETTINGS (PC LINK + APP UPDATES + BACKUP) -->
+      <section id="screen-settings" class="screen">
+        <div class="card">
+          <h2>App Updates (Android Self-Updater)</h2>
+          <p id="updateStatusText" class="small muted">Checking update capability...</p>
+          <div class="row-wrap" style="margin-top:8px;">
+            <button id="updateAllowBtn" class="btn btn-secondary btn-sm hidden" type="button">Allow updates</button>
+            <button id="updateCheckBtn" class="btn btn-secondary btn-sm" type="button">Check now</button>
+            <button id="updateInstallBtn" class="btn btn-green btn-sm hidden" type="button">Update now</button>
+          </div>
+          <p class="small muted" style="margin-top:8px;">
+            Checks your paired PC first (home Wi-Fi / Tailscale), then GitHub <code>braedenruff2/price-drop-radar/dist/</code>. Installs automatically when you leave the app.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>PC Link (Direct Claude / Gemini Chat + Sync)</h2>
+          <p class="small muted" style="margin:0 0 10px;">
+            Pair once with <code>Set up PC link.bat</code> or <code>Pair a phone.bat</code> on your home lab or main PC (port 8790, pinned HTTPS). Works on home Wi-Fi and over Tailscale.
+          </p>
+          <div id="pairedPcsList" class="stack" style="margin-bottom:10px;"></div>
+
+          <form id="pairPcForm" class="stack">
+            <div class="grid-2">
+              <div class="field">
+                <label for="pcHostInput">PC Address (LAN IP or Tailscale IP)</label>
+                <input id="pcHostInput" placeholder="e.g. 100.111.140.83 or 192.168.x.x" />
+              </div>
+              <div class="field">
+                <label for="pcCodeInput">One-Time Pairing Code</label>
+                <input id="pcCodeInput" placeholder="XXXX-XXXX-XXXX" />
+              </div>
+            </div>
+            <div class="row-wrap">
+              <button id="findPcBtn" class="btn btn-secondary btn-sm" type="button">Find my PC</button>
+              <button class="btn btn-primary btn-sm" type="submit">Pair PC</button>
+              <button id="testPcBtn" class="btn btn-secondary btn-sm" type="button">Test Connection</button>
+            </div>
+            <div id="pcPairMsg" class="small muted"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Backup &amp; Restore</h2>
+          <p class="small muted" style="margin:0 0 10px;">
+            Export all watched items, 5-year price history, and autopilot notes as one JSON file.
+          </p>
+          <div class="row-wrap">
+            <button id="exportBackupBtn" class="btn btn-secondary btn-sm" type="button">Back up my data</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              Restore backup
+              <input id="importBackupInput" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+          <div id="backupMsg" class="small muted" style="margin-top:8px;"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PERMANENT BOTTOM DOCK: NOTE FOR AUTOPILOT + 5 TABS -->
+    <div class="bottom-dock">
+      <div class="autopilot-bar">
+        <button id="openNotesBtn" class="link-btn" type="button">&#x1F4A1; Note for autopilot <span id="notesBadge" class="badge b-blue hidden"></span></button>
+        <span id="dockSyncHint" class="small muted">Local + PC Link</span>
+      </div>
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-screen="watchlist" type="button"><span class="nav-ico">&#x1F3F7;&#xFE0F;</span>Watchlist</button>
+        <button class="nav-btn" data-screen="graphs" type="button"><span class="nav-ico">&#x1F4C8;</span>5Y Graphs</button>
+        <button class="nav-btn" data-screen="chat" type="button"><span class="nav-ico">&#x1F4AC;</span>Ask AI</button>
+        <button class="nav-btn" data-screen="stores" type="button"><span class="nav-ico">&#x1F3EA;</span>Stores</button>
+        <button class="nav-btn" data-screen="settings" type="button"><span class="nav-ico">&#x2699;&#xFE0F;</span>Settings</button>
+      </nav>
+    </div>
+
+    <!-- MODAL: NOTE FOR AUTOPILOT -->
+    <div id="notesModal" class="modal hidden">
+      <div class="sheet">
+        <div class="row-between" style="margin-bottom:8px;">
+          <h2>&#x1F4A1; Note for autopilot</h2>
+          <button id="closeNotesBtn" class="btn btn-secondary btn-sm" type="button">Close</button>
+        </div>
+        <p class="small muted" style="margin:0 0 10px;">
+          Jot ideas, bugs, new stores/items, or priority tweaks for the next Claude/Gemini autopilot run. Syncs automatically when your PC link is reachable.
+        </p>
+        <form id="addNoteForm" class="stack">
+          <textarea id="noteInput" placeholder="e.g. Track Kirkland olive oil per-litre price, or add a store-filter toggle on 5Y graphs..."></textarea>
+          <div class="row-between">
+            <button class="btn btn-primary btn-sm" type="submit">Save Note</button>
+            <span id="noteSyncMsg" class="small muted"></span>
+          </div>
+        </form>
+        <div id="notesList" class="stack" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: LOG PRICE / IMPORT 5Y CSV -->
+    <div id="historyModal" class="modal hidden">
+      <div class="sheet">
+        <div class="row-between" style="margin-bottom:8px;">
+          <h2 id="historyModalTitle">Log Price / Import 5-Year History</h2>
+          <button id="closeHistoryBtn" class="btn btn-secondary btn-sm" type="button">Close</button>
+        </div>
+
+        <form id="logPriceForm" class="stack">
+          <div class="grid-2">
+            <div class="field">
+              <label for="lpDate">Date</label>
+              <input id="lpDate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="lpPrice">Observed Price ($ CAD)</label>
+              <input id="lpPrice" type="number" step="0.01" min="0" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="lpNote">Note (optional — e.g. sale, clearance, Atlantic Superstore flyer)</label>
+            <input id="lpNote" placeholder="sale / flyer / regular" />
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">Add Price Point</button>
+        </form>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+        <form id="importCsvForm" class="stack">
+          <div class="field">
+            <label for="csvText">Or Paste 5-Year CSV / CamelCamelCamel / Keepa Data (<code>YYYY-MM-DD, price, optional note</code>)</label>
+            <textarea id="csvText" rows="5" placeholder="2022-07-12, 169.99, Prime Day sale&#10;2023-11-24, 159.99, Black Friday&#10;2025-11-28, 164.99, Black Friday"></textarea>
+          </div>
+          <div class="row-between">
+            <button class="btn btn-secondary btn-sm" type="submit">Import CSV Points</button>
+            <span id="csvImportMsg" class="small muted"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="chart.js"></script>
+    <script src="notes.js"></script>
+    <script src="scam-guard.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
