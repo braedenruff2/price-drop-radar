@@ -1,6 +1,9 @@
 @echo off
 cd /d "%~dp0.."
 if not exist ".git\" exit /b 0
+rem Never publish private details: stop here if the privacy check fails.
+node --test tests\privacy.test.mjs > "%~dp0last-publish.txt" 2>&1
+if errorlevel 1 exit /b 1
 git add -A >nul 2>&1
 git diff --cached --quiet
 if errorlevel 1 git commit -q -m "Update %date% %time%" >nul 2>&1
