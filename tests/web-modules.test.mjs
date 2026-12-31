@@ -85,4 +85,42 @@ test('PDRNotes stores, marks synced, merges autopilot replies, and counts unseen
 
   PDRNotes.markRepliesSeen();
   assert.equal(PDRNotes.unseenReplyCount(), 0);
+
+  const edited = PDRNotes.update(n.id, 'Track Kirkland olive oil per 100 mL');
+  assert.equal(edited.text, 'Track Kirkland olive oil per 100 mL');
+  assert.equal(edited.synced, false);
+  assert.equal(PDRNotes.unsynced().length, 1);
+});
+
+test('PDRChart separates 3M, 1Y, 3Y, and 5Y ranges distinctly and builds flat step points instead of diagonal slopes', () => {
+  const history = [
+    { at: '2022-07-12T12:00:00Z', price: 169.99, isOnSale: true },
+    { at: '2023-03-10T12:00:00Z', price: 214.99 },
+    { at: '2024-11-29T12:00:00Z', price: 164.99, isOnSale: true },
+    { at: '2025-05-01T12:00:00Z', price: 219.99 },
+    { at: '2026-12-30T12:00:00Z', price: 219.99 }
+  ];
+  const now = Date.parse('2026-12-30T18:00:00Z');
+  const m3 = PDRChart.filterByRange(history, '3M', now);
+  const y3 = PDRChart.filterByRange(history, '3Y', now);
+  const y5 = PDRChart.filterByRange(history, '5Y', now);
+
+  assert.equal(m3.length, 2);
+  assert.equal(m3[0].isBoundaryCarry, true);
+  assert.equal(m3[0].price, 219.99);
+  assert.ok(y3.length < y5.length);
+
+  const steps = PDRChart.buildStepPoints([
+    { ts: 1000, price: 219.99 },
+    { ts: 2000, price: 164.99 }
+  ], 3000);
+  assert.deepEqual(JSON.parse(JSON.stringify(steps)), [
+    { ts: 1000, price: 219.99 },
+    { ts: 2000, price: 219.99 },
+    { ts: 2000, price: 164.99 },
+    { ts: 3000, price: 164.99 }
+  ]);
+
+  const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+  assert.equal(/quick-prompt/.test(html), false);
 });

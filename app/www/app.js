@@ -41,10 +41,10 @@
     {
       id: 'pc-baby-wipes',
       name: "President's Choice (PC) Baby Wet Wipes (300-ct / 1,200-ct)",
-      storeName: 'Atlantic Superstore / No Frills / Flipp',
+      storeName: 'No Frills / Atlantic Superstore / Flipp',
       keyword: "pc wipes|baby wipes|president's choice wipes",
       url: '',
-      targetPrice: 5.5,
+      targetPrice: 5.0,
       currentPrice: 7.49,
       regularPrice: 7.49,
       currency: 'CAD',
@@ -52,10 +52,10 @@
       isClearance: false,
       history: [
         { at: '2023-06-01T12:00:00Z', price: 6.99, estimated: true, note: '300-ct regular' },
-        { at: '2024-02-15T12:00:00Z', price: 5.49, isOnSale: true, estimated: true, note: 'Flyer sale' },
+        { at: '2024-02-15T12:00:00Z', price: 5.0, isOnSale: true, saleDays: 7, estimated: true, note: 'No Frills flyer sale' },
         { at: '2024-09-10T12:00:00Z', price: 7.49, estimated: true, note: '300-ct regular' },
-        { at: '2025-04-20T12:00:00Z', price: 5.5, isOnSale: true, estimated: true, note: 'Flyer sale' },
-        { at: '2026-03-10T12:00:00Z', price: 5.5, isOnSale: true, estimated: true, note: 'Flyer sale' },
+        { at: '2025-04-20T12:00:00Z', price: 5.0, isOnSale: true, saleDays: 7, estimated: true, note: 'No Frills flyer sale' },
+        { at: '2026-03-10T12:00:00Z', price: 5.0, isOnSale: true, saleDays: 7, estimated: true, note: 'No Frills flyer sale' },
         { at: '2026-12-30T12:00:00Z', price: 7.49, estimated: true, note: 'Current regular' }
       ]
     },
@@ -136,11 +136,11 @@
     { name: 'RedFlagDeals Hot Deals RSS (Canada)', category: 'Community Deals', canDetermineSale: true, summary: 'Public RSS feed for Canadian deals, MoCA adapters, PC Optimum promos, and grocery roundups.', alternative: 'Runs headlessly automatically.' },
     { name: 'Shopify Stores & Schema.org Retailers', category: 'Online / Specialty', canDetermineSale: true, summary: 'Structured JSON/Schema.org pricing with compare-at sale detection and anti-scam guard.', alternative: 'Paste URL directly.' },
     { name: 'PC Digital Games (CheapShark API)', category: 'Digital', canDetermineSale: true, summary: 'Free zero-key public API with live regular vs. sale prices.', alternative: 'Works out of the box.' },
-    { name: 'Loblaw / PC Banners (Atlantic Superstore, No Frills, Loblaws, Shoppers)', category: 'Canadian Grocery', canDetermineSale: false, summary: 'No public API; in-store 30–50% pink/yellow clearance stickers are POS-only and PC Optimum offers require login.', alternative: 'Daily browser Flipp/PC Express check + PC Optimum app.' },
+    { name: 'Loblaw / PC Banners (Atlantic Superstore, No Frills, Loblaws, Shoppers)', category: 'Canadian Grocery', canDetermineSale: false, summary: 'No public API; PC Express prices load via store session cookies, 30–50% pink/yellow clearance stickers are POS-only, and automated Node checks cannot drive Chrome directly.', alternative: 'Check weekly flyers interactively in Chrome (Flipp / PC Express) + PC Optimum app.' },
     { name: 'Sobeys / FreshCo / Foodland', category: 'Canadian Grocery', canDetermineSale: false, summary: 'No public pricing API; in-store meat/produce markdowns are never published online.', alternative: 'Flipp weekly flyers + Scene+ app.' },
     { name: 'Costco (Warehouse & Costco.ca)', category: 'Warehouse Club', canDetermineSale: false, summary: 'Warehouse .97 clearance and * closeouts never appear online; Costco.com includes delivery markups.', alternative: 'Costco app Warehouse tab + RedFlagDeals.' },
     { name: 'Walmart / Target / Home Depot / Lowe\'s', category: 'Big-Box Hybrid', canDetermineSale: false, summary: 'Aggressive PerimeterX/Akamai bot walls + local aisle yellow/red clearance stickers are POS-only.', alternative: 'Official store app barcode scanner + RedFlagDeals/Flipp.' },
-    { name: 'Amazon.ca (direct scraping)', category: 'Marketplace', canDetermineSale: false, summary: 'CAPTCHAs + PA-API affiliate gating; frequent third-party inflated anchor MSRPs.', alternative: 'Use ca.camelcamelcamel.com + import 5-year CSV here.' },
+    { name: 'Amazon.ca (direct scraping)', category: 'Marketplace', canDetermineSale: false, summary: 'CAPTCHAs + PA-API affiliate gating; CamelCamelCamel also blocks automated fetches with Cloudflare Turnstile (403).', alternative: 'Open ca.camelcamelcamel.com interactively in Chrome + import 5-year CSV here.' },
     { name: 'Winners / Marshalls / HomeSense / TJ Maxx / Ross', category: 'Off-Price', canDetermineSale: false, summary: 'Unique store-by-store physical inventory with sticker-only red/yellow clearance.', alternative: 'In-store visits only.' },
     { name: 'Aldi / Trader Joe\'s / Dollar Tree / Local Thrift', category: 'Discount / Specialty', canDetermineSale: false, summary: 'No live SKU-level local store pricing or clearance feeds.', alternative: 'Flipp weekly circulars or in-store.' }
   ];
@@ -228,7 +228,7 @@
     throw new Error('Open from your PC or pair this phone in Settings > PC Link.');
   }
 
-  async function checkPcHealth() {
+  async function checkPcHealth(showError = false) {
     const badge = document.getElementById('pcStatusBadge');
     try {
       const info = await pcRequest('GET', '/v1/ping');
@@ -239,19 +239,25 @@
       badge.textContent = `PC: ${aiLabel}`;
       document.getElementById('dockSyncHint').textContent = `PC linked (${info.hostName || 'ready'})`;
       return true;
-    } catch {
+    } catch (err) {
       state.pcOnline = false;
       badge.className = 'badge b-gray';
       badge.textContent = 'PC: offline';
-      document.getElementById('dockSyncHint').textContent = 'Offline mode (saved locally)';
+      document.getElementById('dockSyncHint').textContent = showError && err?.message ? `PC offline: ${err.message}` : 'Offline mode (saved locally)';
       return false;
     }
   }
 
   async function syncWithPc(silent = false) {
-    const online = await checkPcHealth();
-    if (!online) return;
+    const btn = document.getElementById('syncNowBtn');
+    if (!silent) {
+      btn.disabled = true;
+      btn.textContent = 'Syncing...';
+      document.getElementById('dockSyncHint').textContent = 'Checking PC Link...';
+    }
     try {
+      const online = await checkPcHealth(!silent);
+      if (!online) return;
       // Push unsynced autopilot notes to PC (which writes Drive Wellness (private)/price-drop-radar/autopilot-notes.md)
       const unsynced = window.PDRNotes.unsynced();
       const noteRes = await pcRequest('POST', '/v1/notes', { notes: unsynced });
@@ -273,6 +279,11 @@
       }
     } catch (err) {
       if (!silent) document.getElementById('dockSyncHint').textContent = `Sync err: ${err.message}`;
+    } finally {
+      if (!silent) {
+        btn.disabled = false;
+        btn.textContent = 'Sync';
+      }
     }
   }
 
@@ -480,6 +491,7 @@
     document.getElementById('historyModalTitle').textContent = `History: ${item.name}`;
     document.getElementById('lpDate').value = new Date().toISOString().slice(0, 10);
     document.getElementById('lpPrice').value = item.currentPrice ?? '';
+    document.getElementById('lpDays').value = '';
     document.getElementById('csvImportMsg').textContent = '';
     document.getElementById('historyModal').classList.remove('hidden');
   }
@@ -497,12 +509,14 @@
     const price = Number(document.getElementById('lpPrice').value);
     const dateStr = document.getElementById('lpDate').value;
     const note = document.getElementById('lpNote').value.trim();
+    const daysVal = Number(document.getElementById('lpDays').value);
     item.history = Array.isArray(item.history) ? item.history : [];
     item.history.push({
       at: new Date(`${dateStr}T12:00:00Z`).toISOString(),
       price,
-      isOnSale: /sale|flyer|deal/i.test(note),
+      isOnSale: /sale|flyer|deal/i.test(note) || (Number.isFinite(daysVal) && daysVal > 0),
       isClearance: /clearance|closeout/i.test(note),
+      ...(Number.isFinite(daysVal) && daysVal > 0 ? { saleDays: Math.round(daysVal) } : {}),
       estimated: false,
       note
     });
@@ -729,16 +743,55 @@
     }
     el.innerHTML = notes
       .map(
-        (n) => `<div class="item-card">
+        (n) => `<div class="item-card" data-note-card="${esc(n.id)}">
           <div class="row-between">
-            <span class="small muted">${new Date(n.createdAt).toLocaleString()} &bull; ${esc(n.screen)}</span>
+            <span class="small muted">${new Date(n.createdAt).toLocaleString()} &bull; ${esc(n.screen)}${n.editedAt ? ' (edited)' : ''}</span>
             <span class="badge ${n.synced ? 'b-green' : 'b-amber'}">${n.synced ? 'Synced to PC/Drive' : 'Waiting for PC sync'}</span>
           </div>
-          <div style="margin:6px 0;font-size:13.5px;">${esc(n.text)}</div>
-          ${n.reply ? `<div class="hint hint-info small"><strong>Autopilot reply:</strong> ${esc(n.reply)}</div>` : ''}
+          <div class="note-body" style="margin:6px 0;font-size:13.5px;">${esc(n.text)}</div>
+          ${n.reply ? `<div class="hint hint-info small" style="margin-bottom:6px;"><strong>Autopilot reply:</strong> ${esc(n.reply)}</div>` : ''}
+          <div class="row-wrap">
+            <button class="btn btn-secondary btn-sm" data-edit-note="${esc(n.id)}" type="button">Edit</button>
+            <button class="btn btn-secondary btn-sm" data-del-note="${esc(n.id)}" type="button">Delete</button>
+          </div>
         </div>`
       )
       .join('');
+
+    el.querySelectorAll('[data-edit-note]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.editNote;
+        const card = el.querySelector(`[data-note-card="${id}"]`);
+        const cur = window.PDRNotes.load().find((n) => n.id === id);
+        if (!card || !cur || card.querySelector('.note-edit-form')) return;
+        const bodyEl = card.querySelector('.note-body');
+        bodyEl.innerHTML = `<form class="stack note-edit-form">
+          <textarea rows="3">${esc(cur.text)}</textarea>
+          <div class="row-wrap">
+            <button class="btn btn-primary btn-sm" type="submit">Save Edit</button>
+            <button class="btn btn-secondary btn-sm" data-cancel-edit type="button">Cancel</button>
+          </div>
+        </form>`;
+        bodyEl.querySelector('[data-cancel-edit]').addEventListener('click', () => renderNotesList());
+        bodyEl.querySelector('.note-edit-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const nextText = bodyEl.querySelector('textarea').value;
+          if (!window.PDRNotes.update(id, nextText)) return;
+          renderNotesList();
+          document.getElementById('noteSyncMsg').textContent = 'Edit saved! Syncing to PC...';
+          await syncWithPc(true);
+          renderNotesList();
+          document.getElementById('noteSyncMsg').textContent = state.pcOnline ? 'Updated on PC/Drive ✓' : 'Edit saved locally (will sync when PC is reachable)';
+        });
+      })
+    );
+
+    el.querySelectorAll('[data-del-note]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        window.PDRNotes.remove(btn.dataset.delNote);
+        renderNotesList();
+      })
+    );
   }
 
   document.getElementById('openNotesBtn').addEventListener('click', () => {
@@ -867,8 +920,10 @@
   });
 
   document.getElementById('testPcBtn').addEventListener('click', async () => {
-    const ok = await checkPcHealth();
-    document.getElementById('pcPairMsg').textContent = ok ? 'PC Link is healthy!' : 'Could not reach PC.';
+    const ok = await checkPcHealth(true);
+    document.getElementById('pcPairMsg').textContent = ok
+      ? 'PC Link is healthy!'
+      : document.getElementById('dockSyncHint').textContent || 'Could not reach PC.';
   });
 
   document.getElementById('exportBackupBtn').addEventListener('click', () => {

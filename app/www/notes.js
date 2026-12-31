@@ -42,6 +42,24 @@
     return note;
   }
 
+  function update(id, newText) {
+    const clean = String(newText || '').trim();
+    if (!clean) return null;
+    let updated = null;
+    const notes = load().map((n) => {
+      if (n.id !== id) return n;
+      updated = {
+        ...n,
+        text: clean.slice(0, 2000),
+        editedAt: new Date().toISOString(),
+        synced: false
+      };
+      return updated;
+    });
+    save(notes);
+    return updated;
+  }
+
   function remove(id) {
     const notes = load().filter((n) => n.id !== id);
     save(notes);
@@ -88,7 +106,7 @@
     return load().filter((n) => !n.synced);
   }
 
-  const api = { KEY, load, save, add, remove, markSynced, mergeReplies, markRepliesSeen, unseenReplyCount, unsynced };
+  const api = { KEY, load, save, add, update, remove, markSynced, mergeReplies, markRepliesSeen, unseenReplyCount, unsynced };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PDRNotes = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

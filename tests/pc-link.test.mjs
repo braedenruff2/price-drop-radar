@@ -122,6 +122,18 @@ test('PC Link HTTPS server enforces auth, completes PBKDF2 pairing, syncs autopi
     const mdContent = fs.readFileSync(path.join(notesDir, 'autopilot-notes.md'), 'utf8');
     assert.match(mdContent, /Add per-unit price comparison/);
 
+    // Editing an existing note updates notes.json and logs the edit in autopilot-notes.md
+    const editRes = await httpsJson(
+      port,
+      'POST',
+      '/v1/notes',
+      { notes: [{ id: 'n_1', text: 'Add per-unit price comparison ($/100g)', screen: 'watchlist' }] },
+      token
+    );
+    assert.equal(editRes.status, 200);
+    const mdAfterEdit = fs.readFileSync(path.join(notesDir, 'autopilot-notes.md'), 'utf8');
+    assert.match(mdAfterEdit, /Add per-unit price comparison \(\$\/100g\)/);
+
     // 5. Direct AI chat job returns answer + extracted suggestedWatch
     const chatStart = await httpsJson(
       port,

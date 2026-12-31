@@ -44,10 +44,45 @@
 
   function filterByRange(history, range = '5Y', nowMs = Date.now()) {
     const sorted = normalizeHistory(history);
-    if (range === 'All') return sorted;
+    if (range === 'All' || !sorted.length) return sorted;
     const cut = cutoffDate(range, nowMs);
-    const filtered = sorted.filter((p) => p.ts >= cut);
-    return filtered.length >= 2 ? filtered : sorted;
+    const inWindow = sorted.filter((p) => p.ts >= cut && p.ts <= nowMs);
+    const before = sorted.filter((p) => p.ts < cut);
+    if (before.length > 0 && (!inWindow.length || inWindow[0].ts > cut)) {
+      const carry = before[before.length - 1];
+      return [
+        {
+          ...carry,
+          ts: cut,
+          at: new Date(cut).toISOString(),
+          isBoundaryCarry: true
+        },
+        ...inWindow
+      ];
+    }
+    return inWindow;
+  }
+
+  /**
+   * Build horizontal-then-vertical step coordinates for retail price history
+   * (prices stay flat at regular price until a sale or price change occurs).
+   */
+  function buildStepPoints(points, windowEndTs = null) {
+    if (!points.length) return [];
+    const out = [{ ts: points[0].ts, price: points[0].price }];
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1];
+      const cur = points[i];
+      if (cur.price !== prev.price) {
+        out.push({ ts: cur.ts, price: prev.price });
+      }
+      out.push({ ts: cur.ts, price: cur.price });
+    }
+    const last = points[points.length - 1];
+    if (windowEndTs && windowEndTs > last.ts) {
+      out.push({ ts: windowEndTs, price: last.price });
+    }
+    return out;
   }
 
   function computeStats(points, targetPrice = null) {
@@ -145,15 +180,15 @@
   }
 
   /**
-   * Render interactive 5-year SVG chart into containerEl.
+   * Render interactive 5-year SVG step chart + sale event summary into containerEl.
    */
-  function renderChart(containerEl, { history = [], targetPrice = null, range = '5Y', currency = 'CAD' } = {}) {
-    const points = filterByRange(history, range);
+  function renderChart(containerEl, { history = [], targetPrice = null, range = '5Y', currency = 'CAD', nowMs = Date.now() } = {}) {
+    const points = filterByRange(history, range, nowMs);
     const stats = computeStats(points, targetPrice);
 
-    if (points.length < 2) {
+    if (!points.length) {
       containerEl.innerHTML = `<div class="chart-empty">
-        Need at least 2 price points to plot a ${range} graph. Daily checks append automatically, or tap <strong>Import 5Y CSV / Log Price</strong> below.
+        No price points recorded in this ${range} window yet. Try <strong>All</strong>, or tap <strong>+ Log Shelf / Flyer Price</strong> below.
       </div>`;
       return stats;
     }
@@ -167,8 +202,8 @@
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const minTs = points[0].ts;
-    const maxTs = points[points.length - 1].ts;
+    const minTs = range === 'All' ? points[0].ts : Math.min(cutoffDate(range, nowMs), points[0].ts);
+    const maxTs = range === 'All' ? Math.max(points[points.length - 1].ts, points[0].ts + 86400_000) : nowMs;
     const tsSpan = Math.max(maxTs - minTs, 86400_000);
     const spanDays = tsSpan / 86400_000;
 
@@ -176,7 +211,7 @@
     if (targetPrice !== null && Number.isFinite(targetPrice)) allPrices.push(targetPrice);
     const rawMin = Math.min(...allPrices);
     const rawMax = Math.max(...allPrices);
-    const margin = Math.max((rawMax - rawMin) * 0.12, 1);
+    const margin = Math.max((rawMax - rawMin) * 0.14, 1);
     const yMin = Math.max(0, rawMin - margin);
     const yMax = rawMax + margin;
     const ySpan = Math.max(yMax - yMin, 1);
@@ -184,8 +219,9 @@
     const xOf = (ts) => padL + ((ts - minTs) / tsSpan) * plotW;
     const yOf = (val) => padT + plotH - ((val - yMin) / ySpan) * plotH;
 
-    const lineCoords = points.map((p) => `${xOf(p.ts).toFixed(1)},${yOf(p.price).toFixed(1)}`).join(' ');
-    const areaCoords = `${xOf(points[0].ts).toFixed(1)},${(padT + plotH).toFixed(1)} ${lineCoords} ${xOf(points[points.length - 1].ts).toFixed(1)},${(padT + plotH).toFixed(1)}`;
+    const stepPts = buildStepPoints(points, maxTs);
+    const lineCoords = stepPts.map((p) => `${xOf(p.ts).toFixed(1)},${yOf(p.price).toFixed(1)}`).join(' ');
+    const areaCoords = `${xOf(stepPts[0].ts).toFixed(1)},${(padT + plotH).toFixed(1)} ${lineCoords} ${xOf(stepPts[stepPts.length - 1].ts).toFixed(1)},${(padT + plotH).toFixed(1)}`;
 
     // Grid lines (4 Y ticks)
     const yGrid = [];
@@ -206,24 +242,43 @@
       xTicks.push(`<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="11">${formatShortDate(ts, spanDays)}</text>`);
     }
 
-    const medY = stats.median !== null ? yOf(stats.median) : null;
+    const regPoints = points.filter((p) => !p.isOnSale && !p.isClearance);
+    const regPrice = regPoints.length ? median(regPoints.map((p) => p.price)) : stats.median;
+    const medY = regPrice !== null ? yOf(regPrice) : null;
     const lowY = stats.low !== null ? yOf(stats.low) : null;
     const targetY = targetPrice !== null && Number.isFinite(targetPrice) ? yOf(targetPrice) : null;
 
-    const dots = points
+    const realDots = points.filter((p) => !p.isBoundaryCarry);
+    const dots = realDots
       .map((p, idx) => {
         const fill = p.isClearance ? '#ef4444' : p.isOnSale ? '#22c55e' : '#60a5fa';
-        const r = p.isClearance || p.isOnSale || idx === points.length - 1 ? 4 : 2.2;
+        const r = p.isClearance || p.isOnSale || idx === realDots.length - 1 ? 4.2 : 2.5;
         return `<circle class="chart-dot" data-idx="${idx}" cx="${xOf(p.ts).toFixed(1)}" cy="${yOf(p.price).toFixed(1)}" r="${r}" fill="${fill}" />`;
       })
       .join('');
 
+    const saleEvents = realDots.filter((p) => p.isOnSale || p.isClearance);
+    const saleHtml = saleEvents.length
+      ? `<div class="sale-events">
+          <div class="small muted" style="margin-bottom:4px;"><strong>Regular Price (~$${(regPrice ?? 0).toFixed(2)}) vs. Recorded Sale Dips (${saleEvents.length}):</strong></div>
+          ${saleEvents
+            .slice()
+            .reverse()
+            .slice(0, 6)
+            .map((s) => {
+              const dur = s.saleDays ? ` &bull; ${s.saleDays}d window` : '';
+              return `<div class="sale-event-row"><span>${s.at.slice(0, 10)}${s.note ? ` &mdash; ${s.note}` : ''}${dur}</span><strong style="color:#4ade80;">$${s.price.toFixed(2)}</strong></div>`;
+            })
+            .join('')}
+        </div>`
+      : `<div class="sale-events small muted">Staying flat near regular price (~$${(regPrice ?? stats.latest ?? 0).toFixed(2)}) — no sale dips recorded in this ${range} window.</div>`;
+
     containerEl.innerHTML = `
       <div class="chart-wrap">
-        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Price history chart">
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Price history step chart">
           <defs>
             <linearGradient id="pdrAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.32" />
+              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28" />
               <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
             </linearGradient>
           </defs>
@@ -233,30 +288,33 @@
           ${lowY !== null ? `<line x1="${padL}" y1="${lowY.toFixed(1)}" x2="${W - padR}" y2="${lowY.toFixed(1)}" stroke="#22c55e" stroke-dasharray="3,4" stroke-width="1.2" opacity="0.8" />` : ''}
           ${targetY !== null ? `<line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${W - padR}" y2="${targetY.toFixed(1)}" stroke="#f59e0b" stroke-dasharray="6,3" stroke-width="1.5" />` : ''}
           <polygon points="${areaCoords}" fill="url(#pdrAreaGrad)" />
-          <polyline fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linejoin="round" points="${lineCoords}" />
+          <polyline fill="none" stroke="#60a5fa" stroke-width="2.4" points="${lineCoords}" />
           ${dots}
           <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2" visibility="hidden" />
         </svg>
-        <div class="chart-tooltip" id="chartTooltip">Tap or hover the graph to inspect dates &amp; prices (${currency})</div>
+        <div class="chart-tooltip" id="chartTooltip">Tap or hover the step graph to inspect dates &amp; prices (${currency})</div>
         <div class="chart-legend">
-          <span><i class="leg-dot" style="background:#60a5fa"></i>Price</span>
-          <span><i class="leg-line" style="border-color:#60a5fa"></i>Median ($${stats.median?.toFixed(2) ?? '—'})</span>
+          <span><i class="leg-dot" style="background:#60a5fa"></i>Regular / Step Price</span>
+          <span><i class="leg-dot" style="background:#22c55e"></i>Sale Dip</span>
+          <span><i class="leg-line" style="border-color:#60a5fa"></i>Regular ($${regPrice?.toFixed(2) ?? '—'})</span>
           <span><i class="leg-line" style="border-color:#22c55e"></i>${range} Low ($${stats.low?.toFixed(2) ?? '—'})</span>
           ${targetPrice !== null ? `<span><i class="leg-line" style="border-color:#f59e0b"></i>Target ($${Number(targetPrice).toFixed(2)})</span>` : ''}
         </div>
+        ${saleHtml}
       </div>
     `;
 
     const svg = containerEl.querySelector('.chart-svg');
     const tooltip = containerEl.querySelector('#chartTooltip');
     const hoverLine = containerEl.querySelector('#chartHoverLine');
+    const inspectPts = realDots.length ? realDots : points;
 
     function showNearest(clientX) {
       const rect = svg.getBoundingClientRect();
       const svgX = ((clientX - rect.left) / rect.width) * W;
-      let best = points[0];
+      let best = inspectPts[0];
       let bestDist = Infinity;
-      for (const p of points) {
+      for (const p of inspectPts) {
         const dist = Math.abs(xOf(p.ts) - svgX);
         if (dist < bestDist) {
           bestDist = dist;
@@ -284,7 +342,7 @@
     return stats;
   }
 
-  const api = { normalizeHistory, filterByRange, computeStats, parseHistoryCsv, renderChart };
+  const api = { normalizeHistory, filterByRange, buildStepPoints, computeStats, parseHistoryCsv, renderChart };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PDRChart = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

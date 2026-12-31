@@ -307,10 +307,21 @@ function appendNotesToDrive(notesDir, incoming = []) {
   const newlyAdded = [];
 
   for (const n of incoming) {
-    if (!n || !n.id || !n.text || byId.has(n.id)) continue;
+    if (!n || !n.id || !n.text) continue;
+    const cleanText = String(n.text).slice(0, 2000);
+    const existingRec = byId.get(n.id);
+    if (existingRec) {
+      if (existingRec.text !== cleanText) {
+        existingRec.text = cleanText;
+        existingRec.editedAt = n.editedAt || new Date().toISOString();
+        existingRec.handled = false;
+        newlyAdded.push({ ...existingRec, isEdit: true });
+      }
+      continue;
+    }
     const rec = {
       id: String(n.id),
-      text: String(n.text).slice(0, 2000),
+      text: cleanText,
       screen: String(n.screen || 'app'),
       createdAt: n.createdAt || new Date().toISOString(),
       handled: false,
@@ -332,7 +343,7 @@ function appendNotesToDrive(notesDir, incoming = []) {
   }
   if (newlyAdded.length) {
     const lines = newlyAdded
-      .map((n) => `- (${n.createdAt.slice(0, 10)}, screen: ${n.screen}, id: ${n.id}) ${n.text.replace(/\r?\n/g, ' ')}`)
+      .map((n) => `- (${n.createdAt.slice(0, 10)}, screen: ${n.screen}, id: ${n.id}${n.isEdit ? ', edited' : ''}) ${n.text.replace(/\r?\n/g, ' ')}`)
       .join('\n');
     fs.appendFileSync(mdPath, `${lines}\n`, 'utf8');
   }

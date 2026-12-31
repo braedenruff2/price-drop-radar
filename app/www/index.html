@@ -83,6 +83,9 @@
               <button class="chip" data-range="All" type="button">All</button>
             </div>
           </div>
+          <p class="small muted" style="margin:4px 0 10px;">
+            Step graph comparing everyday regular price against brief sale dips over time so you can tell real drops from normal retail. Tap any point for details.
+          </p>
 
           <div class="field" style="margin:10px 0;">
             <label for="graphItemSelect">Select Watched Item</label>
@@ -102,31 +105,25 @@
 
       <!-- SCREEN 3: DIRECT CHAT WITH CLAUDE OR GEMINI + SCAM GUARD -->
       <section id="screen-chat" class="screen">
-        <div class="card">
-          <div class="row-between">
+        <div class="card chat-card">
+          <div class="chat-header">
             <div>
               <h2>Chat with Claude or Gemini (via PC Link)</h2>
-              <p class="small muted" style="margin:2px 0 0;">
-                Uses your own signed-in Claude Code &amp; Antigravity Gemini on your PC — no API keys needed.
+              <p class="small muted" style="margin:4px 0 0;">
+                Uses your own signed-in Claude Code &amp; Antigravity Gemini on your PC &mdash; no API keys needed.
               </p>
             </div>
-            <select id="aiEngineSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+            <select id="aiEngineSelect" aria-label="AI Engine" style="width:auto;padding:7px 10px;font-size:12px;">
               <option value="auto">Auto (Claude &rarr; Gemini)</option>
               <option value="claude">Claude only</option>
               <option value="gemini">Gemini only</option>
             </select>
           </div>
 
-          <div class="row-wrap" style="margin:10px 0;">
-            <button class="chip quick-prompt" type="button" data-prompt="I want a reliable immersion blender without caring about brand. What's a realistic Canadian street price, what brands should I watch, and what fake MSRP scams should I avoid?">Immersion blender (no brand)</button>
-            <button class="chip quick-prompt" type="button" data-prompt="How long should I expect to wait for a real drop on the ScreenBeam MoCA 2.5 Starter Kit (~$220 CAD) in Canada, and what alternatives should I watch?">MoCA 2.5 wait time</button>
-            <button class="chip quick-prompt" type="button" data-prompt="Give me realistic PEI / Atlantic Canada good-sale target prices for PC baby wipes, diapers, bananas, chicken, and beef steak.">PEI grocery targets</button>
-          </div>
-
           <div id="chatLog" class="chat-log"></div>
 
           <form id="chatForm" class="stack">
-            <textarea id="chatInput" rows="2" placeholder="Ask Claude or Gemini about any tool, brand-free recommendation, wait time, or suspicious sale..."></textarea>
+            <textarea id="chatInput" rows="3" placeholder="Ask Claude or Gemini about any item, fair Canadian price, wait time, or suspicious sale..."></textarea>
             <div class="row-between">
               <button id="chatSendBtn" class="btn btn-primary" type="submit">Send to PC AI</button>
               <button id="chatClearBtn" class="btn btn-secondary btn-sm" type="button">Clear Chat</button>
@@ -292,9 +289,15 @@
               <input id="lpPrice" type="number" step="0.01" min="0" required />
             </div>
           </div>
-          <div class="field">
-            <label for="lpNote">Note (optional — e.g. sale, clearance, Atlantic Superstore flyer)</label>
-            <input id="lpNote" placeholder="sale / flyer / regular" />
+          <div class="grid-2">
+            <div class="field">
+              <label for="lpNote">Note (optional &mdash; e.g. sale, clearance, No Frills flyer)</label>
+              <input id="lpNote" placeholder="sale / flyer / regular" />
+            </div>
+            <div class="field">
+              <label for="lpDays">Sale duration (days, optional)</label>
+              <input id="lpDays" type="number" min="1" max="90" placeholder="e.g. 7" />
+            </div>
           </div>
           <button class="btn btn-primary btn-sm" type="submit">Add Price Point</button>
         </form>

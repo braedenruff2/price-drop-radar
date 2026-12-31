@@ -103,7 +103,7 @@ export const STORE_REGISTRY = [
       'Personalized PC Optimum point offers (often the best discount on diapers & PC wipes) require logging into your personal PC Optimum account.',
       'In-store 30%–50% Enjoy Tonight / clearance stickers are applied manually in-store and never synced online.'
     ],
-    recommendedAlternative: 'Check via daily Chrome browser automation on Flipp.com + atlanticsuperstore.ca / nofrills.ca (once Chrome remote debugging is enabled) + PC Optimum app.'
+    recommendedAlternative: 'Automated Node checks cannot read JS-localized or POS sticker prices; check weekly flyers interactively in Chrome (Flipp.com + atlanticsuperstore.ca / nofrills.ca in an attached browser session) + PC Optimum app.'
   },
   {
     id: 'sobeys_ca',
@@ -138,7 +138,7 @@ export const STORE_REGISTRY = [
       'Same PA-API affiliate gating and anti-bot CAPTCHAs as Amazon.com.',
       'Third-party marketplace sellers frequently inflate prices on networking gear like ScreenBeam MoCA 2.5 kits when Amazon direct stock runs low.'
     ],
-    recommendedAlternative: 'Set a free price-drop email alert directly on ca.camelcamelcamel.com or check via daily Chrome browser automation.'
+    recommendedAlternative: 'Set a free price-drop alert directly on ca.camelcamelcamel.com or check interactively in Chrome (automated fetches hit Cloudflare Turnstile HTTP 403).'
   },
 
   // =========================================================================
