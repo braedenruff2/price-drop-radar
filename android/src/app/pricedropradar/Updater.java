@@ -25,13 +25,13 @@ import java.net.URL;
 /**
  * Self-updater matching Loudbook, Wellness, and Singing Helper:
  * 1. Tries paired PC Link (/v1/app/version.json + PriceDropRadar.apk) first.
- * 2. Falls back to GitHub raw (braedenruff2/price-drop-radar/main/dist/).
+ * 2. Falls back to GitHub Releases (braedenruff2/price-drop-radar/releases/latest/download/).
  * Downloads in background, verifies package + versionCode, and installs silently on
  * Android 12+ when the user leaves the app once "Install unknown apps" is allowed.
  */
 final class Updater {
     static final String PREFS = "update";
-    static final String GITHUB = "https://raw.githubusercontent.com/braedenruff2/price-drop-radar/main/dist/";
+    static final String GITHUB = "https://github.com/braedenruff2/price-drop-radar/releases/latest/download/";
     private static final long CHECK_EVERY_MS = 30 * 60 * 1000L;
     static volatile boolean busy;
 
@@ -152,15 +152,30 @@ final class Updater {
     }
 
     static void download(String url, OutputStream out) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(8000); c.setReadTimeout(30000);
-        try {
-            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[65536]; int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            }
-        } finally { c.disconnect(); }
+        String current = url;
+        for (int hops = 0; hops < 6; hops++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "PriceDropRadar-Android");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(30000);
+            try {
+                int code = c.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null || loc.isEmpty()) throw new IOException("HTTP " + code + " without Location");
+                    current = new URL(new URL(current), loc).toString();
+                    continue;
+                }
+                if (code != 200) throw new IOException("HTTP " + code);
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                return;
+            } finally { c.disconnect(); }
+        }
+        throw new IOException("Too many redirects");
     }
 
     private static void cleanOld(Context c, int keep) {

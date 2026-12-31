@@ -74,7 +74,16 @@ test('PC Link HTTPS server enforces auth, completes PBKDF2 pairing, syncs autopi
       ai: {}
     },
     aiRunner: async ({ engine, message }) =>
-      `Realistic Canadian street price is $45-$85 CAD for "${message}".\n\`\`\`watch\n{"name":"Braun MultiQuick Immersion Blender","keyword":"braun multiquick|immersion blender","targetPrice":55,"storeName":"RedFlagDeals / Flyers"}\n\`\`\``
+      `Realistic Canadian street price is $45-$85 CAD for "${message}".\n\`\`\`watch\n{"name":"Braun MultiQuick Immersion Blender","keyword":"braun multiquick|immersion blender","targetPrice":55,"storeName":"RedFlagDeals / Flyers"}\n\`\`\``,
+    releaseFetcher: async (url) => {
+      if (url.endsWith('/version.json')) {
+        return { ok: true, text: async () => JSON.stringify({ code: 10000003, name: '0.1.3', size: 4 }) };
+      }
+      if (url.endsWith('/PriceDropRadar.apk')) {
+        return { ok: true, arrayBuffer: async () => Uint8Array.from([80, 75, 3, 4]).buffer };
+      }
+      return { ok: false };
+    }
   });
 
   await new Promise((r) => httpsServer.listen(0, '127.0.0.1', r));
@@ -150,6 +159,12 @@ test('PC Link HTTPS server enforces auth, completes PBKDF2 pairing, syncs autopi
     assert.equal(poll.status, 200);
     assert.equal(poll.json.done, true);
     assert.equal(poll.json.result.suggestedWatch.targetPrice, 55);
+
+    // 6. Self-updater endpoint serves cached GitHub Release version.json & APK
+    const relVer = await httpsJson(port, 'GET', '/v1/app/version.json', null, token);
+    assert.equal(relVer.status, 200);
+    assert.equal(relVer.json.code, 10000003);
+    assert.equal(relVer.json.name, '0.1.3');
   } finally {
     httpsServer.close();
   }

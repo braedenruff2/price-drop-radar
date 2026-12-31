@@ -33,23 +33,25 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::KEYSTORE_B64 secret is missing; skipping GitHub Release so we never publish an APK signed with a throwaway key."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           BT=$(ls -d "$ANDROID_HOME"/build-tools/35.* "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
           ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-35/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
           export BT ANDROID_JAR
           export PDR_CODE=$((10000000 + GITHUB_RUN_NUMBER))
           export PDR_NAME="0.1.$GITHUB_RUN_NUMBER"
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > /tmp/pdr.keystore
-            export PDR_KEYSTORE=/tmp/pdr.keystore
-          else
-            export PDR_KEYSTORE=/tmp/pdr-ci.keystore
-            export PDR_NEW_KEY=1
-          fi
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/pdr.keystore
+          export PDR_KEYSTORE=/tmp/pdr.keystore
           bash tools/build-apk.sh
-          rm -f /tmp/pdr.keystore /tmp/pdr-ci.keystore
+          rm -f /tmp/pdr.keystore
           echo "code=$PDR_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$PDR_NAME" >> "$GITHUB_OUTPUT"
+          echo "published=true" >> "$GITHUB_OUTPUT"
       - name: Publish GitHub Release
+        if: steps.apk.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

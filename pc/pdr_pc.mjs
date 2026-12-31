@@ -398,11 +398,14 @@ function sendJson(res, status, obj) {
   res.end(buf);
 }
 
+export const GITHUB_RELEASE_BASE = 'https://github.com/braedenruff2/price-drop-radar/releases/latest/download';
+
 export function createPcLinkServers({
   stateDir = getPcStateDir(),
   notesDir = getNotesDir(),
   config = getConfig(),
-  aiRunner = null
+  aiRunner = null,
+  releaseFetcher = null
 } = {}) {
   const tls = ensureTlsCert(stateDir);
   const devicesFile = path.join(stateDir, 'devices.json');
@@ -564,18 +567,67 @@ export function createPcLinkServers({
       return sendJson(res, 200, job);
     }
 
-    // Serve self-update APK directly from PC dist/
+    // Serve self-update APK directly from local dist/ or cached GitHub Release
+    async function ensureCachedRelease() {
+      const localV = path.join(DIST_DIR, 'version.json');
+      const localApk = path.join(DIST_DIR, 'PriceDropRadar.apk');
+      if (fs.existsSync(localV) && fs.existsSync(localApk)) {
+        return { versionFile: localV, apkFile: localApk };
+      }
+
+      const cacheDir = path.join(stateDir, 'dist-cache');
+      const cacheV = path.join(cacheDir, 'version.json');
+      const cacheApk = path.join(cacheDir, 'PriceDropRadar.apk');
+      const lastFetchFile = path.join(cacheDir, '.fetchedAt');
+      const now = Date.now();
+      const lastFetch = fs.existsSync(lastFetchFile) ? Number(fs.readFileSync(lastFetchFile, 'utf8')) : 0;
+
+      if (!fs.existsSync(cacheV) || !fs.existsSync(cacheApk) || now - lastFetch > 5 * 60_000) {
+        try {
+          const doFetch = releaseFetcher || ((u) => fetch(u, { redirect: 'follow' }));
+          const vr = await doFetch(`${GITHUB_RELEASE_BASE}/version.json`);
+          if (vr && vr.ok) {
+            const vText = await vr.text();
+            const vObj = JSON.parse(vText);
+            const curObj = readJsonSafe(cacheV, null);
+            if (!curObj || Number(vObj.code) > Number(curObj.code || 0) || !fs.existsSync(cacheApk)) {
+              const ar = await doFetch(`${GITHUB_RELEASE_BASE}/PriceDropRadar.apk`);
+              if (ar && ar.ok) {
+                const apkBuf = Buffer.from(await ar.arrayBuffer());
+                if (apkBuf.length > 0) {
+                  fs.mkdirSync(cacheDir, { recursive: true });
+                  fs.writeFileSync(`${cacheApk}.tmp`, apkBuf);
+                  fs.renameSync(`${cacheApk}.tmp`, cacheApk);
+                  fs.writeFileSync(`${cacheV}.tmp`, vText, 'utf8');
+                  fs.renameSync(`${cacheV}.tmp`, cacheV);
+                }
+              }
+            }
+            fs.mkdirSync(cacheDir, { recursive: true });
+            fs.writeFileSync(lastFetchFile, String(now), 'utf8');
+          }
+        } catch {
+          // Fall back to any existing cached files if GitHub is unreachable
+        }
+      }
+
+      if (fs.existsSync(cacheV) && fs.existsSync(cacheApk)) {
+        return { versionFile: cacheV, apkFile: cacheApk };
+      }
+      return null;
+    }
+
     if (pathname === '/v1/app/version.json' && method === 'GET') {
-      const vf = path.join(DIST_DIR, 'version.json');
-      if (!fs.existsSync(vf)) return sendJson(res, 404, { error: 'No local APK build in dist/' });
+      const rel = await ensureCachedRelease();
+      if (!rel) return sendJson(res, 404, { error: 'No APK build available locally or from GitHub Releases' });
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return fs.createReadStream(vf).pipe(res);
+      return fs.createReadStream(rel.versionFile).pipe(res);
     }
     if (pathname === '/v1/app/PriceDropRadar.apk' && method === 'GET') {
-      const af = path.join(DIST_DIR, 'PriceDropRadar.apk');
-      if (!fs.existsSync(af)) return sendJson(res, 404, { error: 'No local APK build in dist/' });
-      res.writeHead(200, { 'Content-Type': MIME['.apk'], 'Content-Length': fs.statSync(af).size });
-      return fs.createReadStream(af).pipe(res);
+      const rel = await ensureCachedRelease();
+      if (!rel) return sendJson(res, 404, { error: 'No APK build available locally or from GitHub Releases' });
+      res.writeHead(200, { 'Content-Type': MIME['.apk'], 'Content-Length': fs.statSync(rel.apkFile).size });
+      return fs.createReadStream(rel.apkFile).pipe(res);
     }
 
     return false;
