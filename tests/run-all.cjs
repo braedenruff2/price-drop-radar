@@ -12,6 +12,7 @@ const suites = [
   { name: 'core (adapters, scam-guard, alerts, email)', cmd: process.execPath, args: ['--test', path.join(__dirname, 'core.test.mjs')] },
   { name: 'web-modules (5Y chart, CSV parser, notes, offline scam-guard)', cmd: process.execPath, args: ['--test', path.join(__dirname, 'web-modules.test.mjs')] },
   { name: 'pc-link (pinned HTTPS, PBKDF2 pairing, notes sync, AI chat)', cmd: process.execPath, args: ['--test', path.join(__dirname, 'pc-link.test.mjs')] },
+  { name: 'browser (background browser, flyer parsing)', cmd: process.execPath, args: ['--test', path.join(__dirname, 'browser.test.mjs')] },
   { name: 'privacy (no personal data, secrets, or keystores in repo)', cmd: process.execPath, args: ['--test', path.join(__dirname, 'privacy.test.mjs')] }
 ];
 

@@ -1,8 +1,12 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { getConfig } from './config.js';
 import { StateStore } from './storage/store.js';
 import { EmailService, renderAlertEmail, renderDigestEmail } from './services/emailService.js';
 import { MonitorService } from './services/monitorService.js';
+import { launchBrowser } from './services/browser.js';
+import { checkFlyers, formatFlyers } from './services/flyerService.js';
+import { detectBotBlock } from './adapters/utils.js';
 import {
   getSupportedStores,
   getUnsupportedStores,
@@ -146,12 +150,51 @@ async function main() {
       break;
     }
 
+    case 'flyers': {
+      const items = args[0] ? [store.getItem(args[0])].filter(Boolean) : store.listItems();
+      if (args[0] && items.length === 0) throw new Error(`Item ${args[0]} not found`);
+      const report = await checkFlyers({ items, postalCode: config.defaultZipCode });
+      const file = path.join(config.dataDir, 'flyers-latest.json');
+      fs.writeFileSync(file, JSON.stringify(report, null, 2), 'utf8');
+      console.log(`Live local flyers from ${report.source}, checked ${report.checkedAt}`);
+      console.log(formatFlyers(report));
+      const problems = report.items.reduce((n, i) => n + i.problems.length, 0);
+      console.log(`\n${problems} search problem(s). Full results: ${file}`);
+      if (problems > 0) process.exitCode = 2;
+      break;
+    }
+
+    case 'browse': {
+      if (!/^https?:\/\//i.test(args[0] || '')) {
+        console.error('Usage: node src/cli.js browse <http(s) url>');
+        process.exit(1);
+      }
+      const browser = await launchBrowser();
+      try {
+        const page = await browser.newPage();
+        const res = await page.open(args[0]);
+        const block = detectBotBlock(res.status, res.html);
+        console.log(`HTTP ${res.status} | ${res.title} | ${res.url}`);
+        if (block.blocked) {
+          console.log(`BLOCKED: ${block.barrier}. Not bypassed; open the link yourself to check it.`);
+          process.exitCode = 2;
+        } else {
+          console.log(res.text.slice(0, 20000));
+        }
+      } finally {
+        await browser.close();
+      }
+      break;
+    }
+
     default: {
       console.log(`Price Drop Radar CLI
 Commands:
   node src/cli.js stores                         List supported vs unsupported stores & technical limits
   node src/cli.js list                           List watched items
   node src/cli.js check [itemId]                 Run price check & send alerts for drops/sales/clearance
+  node src/cli.js flyers [itemId]                Check live local flyers (Flipp) in a background browser
+  node src/cli.js browse <url>                   Read one web page in a background browser
   node src/cli.js add <url> [targetPrice] [name] Add a product URL to the watchlist
   node src/cli.js send-digest <file> [subject]   Send a formatted daily digest email from a Markdown report
   node src/cli.js test-email [email]             Send a test clearance alert email
