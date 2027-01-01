@@ -47,7 +47,7 @@ function httpsJson(port, method, urlPath, body = null, token = null) {
 test('Private & Tailscale IP allowlist allows LAN + 100.64.0.0/10 and blocks public IPs', () => {
   assert.equal(isPrivateOrTailscaleIp('127.0.0.1'), true);
   assert.equal(isPrivateOrTailscaleIp('192.168.4.39'), true);
-  assert.equal(isPrivateOrTailscaleIp('100.111.140.83'), true);
+  assert.equal(isPrivateOrTailscaleIp('100.64.0.10'), true);
   assert.equal(isPrivateOrTailscaleIp('10.0.0.5'), true);
   assert.equal(isPrivateOrTailscaleIp('8.8.8.8'), false);
   assert.equal(isPrivateOrTailscaleIp('1.1.1.1'), false);

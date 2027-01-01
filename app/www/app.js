@@ -891,7 +891,7 @@
         document.getElementById('pcHostInput').value = list[0].host;
         msg.textContent = `Found ${list[0].name} at ${list[0].host}`;
       } else {
-        msg.textContent = 'No PC found on Wi-Fi. If away from home, type your Tailscale IP (e.g. 100.111.140.83).';
+        msg.textContent = 'No PC found on Wi-Fi. If away from home, type your Tailscale IP (e.g. 100.64.0.10).';
       }
     };
     window.PDRAndroid.pcFind();
