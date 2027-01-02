@@ -41,8 +41,9 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/35.* "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
           ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-35/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
           export BT ANDROID_JAR
-          export PDR_CODE=$((10000000 + GITHUB_RUN_NUMBER))
-          export PDR_NAME="0.1.$GITHUB_RUN_NUMBER"
+          # (a new repository counts its runs from 1 again: always above v10000007, the last one from the old repository)
+          export PDR_CODE=$((10001000 + GITHUB_RUN_NUMBER))
+          export PDR_NAME="0.2.$GITHUB_RUN_NUMBER"
           echo "$KEYSTORE_B64" | base64 -d > /tmp/pdr.keystore
           export PDR_KEYSTORE=/tmp/pdr.keystore
           bash tools/build-apk.sh
